@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Devil Race</title>
+<meta name="claude:search" content="Videojuego 3D de motocross con pilotos demonio para iPad, en español. Se compite contra cinco rivales en seis pueblos (Andalucía, México, Marruecos, Alpes, Japón y el Inframundo), con saltos, trucos y física de suspensión. Se sube de nivel y se cambian piel, cuernos, casco, traje, alas y moto. Motocross racing game, dirt bike, demons.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Devil Race"><meta name="theme-color" content="#160807">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><link rel="icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head><body>
+<canvas id="gl"></canvas>
+<div id="hud" hidden>
+  <div id="pos"><b>1</b><span>de 6</span></div>
+  <div id="info"><div id="lap">Vuelta 1/2</div><div id="time">0:00.0</div></div>
+  <canvas id="map" width="260" height="260"></canvas>
+  <button id="pause" aria-label="Pausa"><i></i><i></i></button>
+  <div id="speed"><b>0</b><span>km/h</span><div id="fury"><i></i></div></div>
+  <div id="msg"></div><div id="count"></div>
+  <div id="stick"><div id="base"><div id="knob"></div></div></div>
+  <div class="pad" id="p-gas" data-k="gas">Gas</div><div class="pad" id="p-brake" data-k="brake">Freno</div><div class="pad" id="p-boost" data-k="boost">Furia</div><div class="pad" id="p-trick" data-k="trick">Truco</div>
+</div>
+<div id="ui"></div>
+<div id="load"><div><h1>Devil Race</h1><p id="ltxt">Encendiendo el infierno…</p><div class="bar"><i></i></div></div></div>
+<script type="module">
+  addEventListener('error', e => { document.getElementById('ltxt').textContent = 'No se ha podido iniciar el juego: ' + (e.message || 'falta un archivo') + '. Cierra y vuelve a abrir la página.'; });
+  import('./js/main.js').catch(e => { document.getElementById('ltxt').textContent = 'No se ha podido iniciar el juego: ' + e.message; });
+</script>
+</body></html>
