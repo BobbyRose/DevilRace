@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Bagh-Chal</title>
+<meta name="claude:search" content="Bagh-Chal, el juego de mesa nepalí de cabras contra tigres, jugable en el navegador y en español. Dos personas en el mismo dispositivo o contra la máquina con tres dificultades. Tablero blanco de 5x5 con fichas azules de cabra y naranjas de tigre, contadores, deshacer y marcador.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f5f5f7">
+<style>
+:root{color-scheme:light;--fondo:#f5f5f7;--carta:#fff;--tinta:#1d1d1f;--gris:#6e6e73;--linea:#d2d2d7;--suave:#e8e8ed;
+  --tigre:#f58200;--cabra:#2374e1;--rojo:#e0302a;--muelle:cubic-bezier(.3,1.25,.5,1)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100dvh;background:var(--fondo);color:var(--tinta);overflow-x:clip;-webkit-tap-highlight-color:transparent;
+  font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+h1,h2,h3,p{margin:0}
+h1,h2{letter-spacing:-.02em;line-height:1.1}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--cabra);outline-offset:2px}
+
+.app{display:grid;gap:12px;max-width:560px;margin:auto;padding:12px 16px 24px;
+  grid-template:"cabecera" "turno" "tablero" "contadores" "acciones" "marcador" / minmax(0,1fr)}
+header{grid-area:cabecera;display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:28px;font-weight:700}
+.boton{min-height:44px;padding:0 20px;border-radius:22px;background:var(--suave);font-weight:600;transition:background .2s,transform .15s,opacity .2s}
+.boton:active{transform:scale(.97)}
+.boton:disabled{opacity:.4;cursor:default;transform:none}
+.principal{background:var(--tinta);color:#fff}
+@media(hover:hover){.boton:not(:disabled):hover{background:#dcdce1}.principal:not(:disabled):hover{background:#3a3a3d}}
+.carta{background:var(--carta);border-radius:20px;padding:16px}
+
+.turno{grid-area:turno;display:flex;align-items:center;gap:12px;padding:10px 16px}
+.turno svg{width:44px;height:44px;flex:none}
+.turno strong{display:block;font-size:19px;line-height:1.25;letter-spacing:-.01em}
+.turno span{color:var(--gris);font-size:15px}
+.turno.pensando svg{animation:latido 1s ease-in-out infinite alternate}
+@keyframes latido{to{transform:scale(.86)}}
+
+.marco{grid-area:tablero;background:var(--carta);border-radius:28px;box-shadow:0 1px 2px #0000000a,0 12px 32px #0000000f}
+.tablero{position:relative;width:100%;aspect-ratio:1}
+.lineas,.puntos,.fichas{position:absolute;inset:0;width:100%;height:100%}
+.lineas{stroke:#b9b9c0;stroke-width:.7;stroke-linecap:round;fill:none}
+.lineas circle{fill:#b9b9c0;stroke:none}
+.puntos{display:grid;grid-template:repeat(5,1fr)/repeat(5,1fr)}
+.punto{position:relative;padding:0;border-radius:50%;cursor:default}
+.punto::after{content:"";position:absolute;inset:0;margin:auto;border-radius:50%;width:0;height:0;transition:width .2s var(--muelle),height .2s var(--muelle),background .2s}
+.punto.pulsable{cursor:pointer}
+.punto.ultimo{background:radial-gradient(circle,#0000 0 58%,#1d1d1f26 59% 64%,#0000 65%)}
+.punto.libre::after{width:20%;height:20%;background:#2374e18c}
+.punto.destino::after{width:36%;height:36%;background:#1fa751;box-shadow:0 0 0 5px #1fa75133}
+.punto.salto::after{width:36%;height:36%;background:var(--rojo);box-shadow:0 0 0 5px #e0302a33}
+.punto.elegida::after{width:92%;height:92%;background:#1fa75147}
+.punto.presa::after{width:92%;height:92%;background:#e0302a47}
+.punto.vetado::after{content:"×";display:grid;place-items:center;width:38%;height:38%;background:var(--suave);color:var(--gris);font:600 18px/1 system-ui}
+@media(hover:hover){.punto.libre:hover::after{width:52%;height:52%}.punto.destino:hover::after,.punto.salto:hover::after{width:46%;height:46%}}
+.fichas{pointer-events:none}
+.ficha{position:absolute;left:0;top:0;width:20%;height:20%;transform:translate(calc(var(--c)*100%),calc(var(--f)*100%));transition:transform .36s cubic-bezier(.3,.8,.3,1)}
+.ficha svg{display:block;width:78%;height:78%;margin:11%;filter:drop-shadow(0 2px 3px #0000002e);transition:transform .25s var(--muelle),opacity .25s}
+.ficha.nueva svg{animation:caer .34s var(--muelle)}
+.ficha.fuera svg{transform:scale(.2);opacity:0;transition-delay:.16s}
+.ficha.elegida svg{transform:scale(1.1)}
+.ficha.no svg{animation:negar .3s}
+.ficha.tigre{z-index:2}
+@keyframes caer{from{transform:scale(1.5);opacity:0}}
+@keyframes negar{25%{transform:translateX(-7%)}75%{transform:translateX(7%)}}
+
+.contadores{grid-area:contadores;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.contadores h2,.marcador h2{font-size:15px;font-weight:500;letter-spacing:0;color:var(--gris)}
+.contadores .carta{padding:12px 16px 14px}
+.cifra{font-size:34px;font-weight:700;letter-spacing:-.03em;line-height:1.15;font-variant-numeric:tabular-nums}
+.cifra small{font-size:17px;font-weight:500;color:var(--gris);letter-spacing:0}
+.barra{height:8px;margin-top:8px;border-radius:4px;background:var(--suave);overflow:hidden}
+.barra i{display:block;height:100%;border-radius:4px;background:var(--cabra);transition:width .4s}
+.presas{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px}
+.presas i{height:8px;border-radius:4px;background:var(--suave);transition:background .3s}
+.presas i.si{background:var(--tigre)}
+
+.acciones{grid-area:acciones;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.acciones .boton{min-height:48px;border-radius:24px}
+.marcador{grid-area:marcador}
+.marcador>div:first-child{display:flex;justify-content:space-between;align-items:center}
+.enlace{min-height:44px;margin:-10px -8px;padding:0 8px;color:#0066cc;font-size:15px}
+.tantos{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.tantos div{display:flex;align-items:baseline;gap:10px}
+.tantos b{font-size:28px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+
+@media(min-width:820px){
+  .app{max-width:1120px;min-height:100dvh;padding:24px 32px;gap:16px 28px;align-content:center;
+    grid-template:"cabecera cabecera" auto "tablero turno" auto "tablero contadores" auto "tablero acciones" auto "tablero marcador" auto "tablero ." 1fr / clamp(380px,min(100vw - 432px,100dvh - 130px),688px) 340px;justify-content:center}
+  .marco{align-self:start}
+  h1{font-size:34px}
+  .contadores{grid-template-columns:1fr}
+  .turno{padding:16px}
+}
+
+dialog{width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:24px;border:0;border-radius:28px;background:var(--carta);color:var(--tinta);box-shadow:0 24px 80px #00000040}
+dialog::backdrop{background:#1d1d1f66;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+dialog[open]{animation:subir .35s var(--muelle)}
+@keyframes subir{from{transform:translateY(24px) scale(.96);opacity:0}}
+dialog h2{font-size:26px}
+dialog p,dialog li{color:#424245}
+.pie{display:grid;gap:10px;margin-top:24px}
+fieldset{border:0;margin:20px 0 0;padding:0}
+legend{padding:0;margin-bottom:8px;font-weight:600}
+.segmentos{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:3px;border-radius:14px;background:var(--suave)}
+.segmentos label{position:relative;cursor:pointer}
+.segmentos input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.segmentos span{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:4px 6px;border-radius:11px;font-weight:500;font-size:15px;text-align:center;line-height:1.2;transition:background .2s}
+.segmentos svg{width:30px;height:30px;flex:none}
+.segmentos :checked+span{background:#fff;box-shadow:0 1px 4px #00000026}
+.segmentos :focus-visible+span{outline:3px solid var(--cabra)}
+#reglas h3{margin-top:16px;font-size:17px}
+#reglas ul{margin:4px 0 0;padding-left:20px}
+#victoria{text-align:center;padding:32px 24px 24px}
+#victoria svg{width:144px;height:144px;margin-bottom:12px;animation:triunfo .7s var(--muelle)}
+#victoria h2{font-size:32px;margin-bottom:8px}
+@keyframes triunfo{from{transform:scale(.3) rotate(-25deg);opacity:0}}
+.aviso{position:fixed;left:50%;bottom:24px;z-index:9;width:max-content;max-width:calc(100vw - 32px);padding:12px 20px;border-radius:22px;background:#1d1d1ff2;color:#fff;font-size:15px;text-align:center;pointer-events:none;opacity:0;transform:translate(-50%,16px);transition:opacity .25s,transform .25s}
+.aviso.ver{opacity:1;transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){*,*::after,*::backdrop{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="tigre" viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="50" fill="#ffe3bd"/>
+    <g fill="#f58200"><circle cx="25" cy="27" r="12"/><circle cx="75" cy="27" r="12"/><path d="M50 16c22 0 34 15 34 35 0 21-15 35-34 35S16 72 16 51c0-20 12-35 34-35z"/></g>
+    <g fill="#5b2a06"><circle cx="25" cy="27" r="5.5"/><circle cx="75" cy="27" r="5.5"/></g>
+    <path d="M50 57c4-6 12-6 17-1 7 8 1 26-17 26S26 64 33 56c5-5 13-5 17 1z" fill="#fff"/>
+    <g fill="none" stroke="#2b1405" stroke-width="4.5" stroke-linecap="round"><path d="M50 19v14M40 20l3 10M60 20l-3 10M18 49l10 3M82 49l-10 3M20 63l9-1M80 63l-9-1"/><path d="M50 65v5M50 70c-3 5-8 4-10 1M50 70c3 5 8 4 10 1" stroke-width="3"/></g>
+    <g fill="#2b1405"><circle cx="36" cy="46" r="5"/><circle cx="64" cy="46" r="5"/><path d="M43 59h14c0 5-4 8-7 8s-7-3-7-8z"/></g>
+    <g fill="#fff"><circle cx="37.500" cy="44.500" r="1.600"/><circle cx="65.500" cy="44.500" r="1.600"/></g>
+  </symbol>
+  <symbol id="cabra" viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="50" fill="#2374e1"/>
+    <g fill="none" stroke="#ffd58a" stroke-width="7" stroke-linecap="round"><path d="M42 31C39 17 30 12 21 17"/><path d="M58 31c3-14 12-19 21-14"/></g>
+    <g fill="#d5e4fa"><path d="M34 38C22 33 13 38 10 47c9 5 19 4 26-2z"/><path d="M66 38c12-5 21 0 24 9-9 5-19 4-26-2z"/><path d="M43 76h14l-7 17z"/></g>
+    <path d="M50 26c13 0 19 8 18 20-1 9-4 14-5 22-1 8-6 13-13 13s-12-5-13-13c-1-8-4-13-5-22-1-12 5-20 18-20z" fill="#fff"/>
+    <path d="M50 24c7 0 10 5 8 12-3 3-5 2-8 5-3-3-5-2-8-5-2-7 1-12 8-12z" fill="#d5e4fa"/>
+    <g fill="#12305c"><circle cx="40.500" cy="49" r="4"/><circle cx="59.500" cy="49" r="4"/><path d="M44 66h12c0 4-3 6-6 6s-6-2-6-6z"/></g>
+    <path d="M50 71v4" stroke="#12305c" stroke-width="2.500" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+<main class="app">
+  <header>
+    <h1>Bagh-Chal</h1>
+    <div><button class="boton" id="b-reglas">Reglas</button></div>
+  </header>
+  <section class="turno carta" id="turno" role="status"><svg aria-hidden="true"><use href="#cabra"/></svg><div><strong></strong><span></span></div></section>
+  <section class="marco" aria-label="Tablero">
+    <div class="tablero"><svg class="lineas" viewBox="0 0 100 100" aria-hidden="true"></svg><div class="puntos"></div><div class="fichas"></div></div>
+  </section>
+  <section class="contadores">
+    <div class="carta"><h2>Cabras por colocar</h2><div class="cifra"><span id="n-colocar">20</span> <small>de 20</small></div><div class="barra"><i id="barra"></i></div></div>
+    <div class="carta"><h2>Cabras comidas</h2><div class="cifra"><span id="n-comidas">0</span> <small>de 5</small></div><div class="presas" id="presas"><i></i><i></i><i></i><i></i><i></i></div></div>
+  </section>
+  <section class="acciones">
+    <button class="boton" id="b-deshacer">Deshacer</button>
+    <button class="boton" id="b-reiniciar">Reiniciar</button>
+    <button class="boton principal" id="b-nueva" style="grid-column:1/-1">Nueva partida</button>
+  </section>
+  <section class="marcador carta">
+    <div><h2 id="t-marcador">Marcador</h2><button class="enlace" id="b-cero">Poner a cero</button></div>
+    <div class="tantos"><div><b id="tanto-a">0</b><span id="nombre-a"></span></div><div><b id="tanto-b">0</b><span id="nombre-b"></span></div></div>
+  </section>
+</main>
+
+<dialog id="nueva" aria-labelledby="h-nueva"><form method="dialog">
+  <h2 id="h-nueva">Nueva partida</h2>
+  <fieldset><legend>Modo</legend><div class="segmentos">
+    <label><input type="radio" name="modo" value="ia" checked><span>Contra la máquina</span></label>
+    <label><input type="radio" name="modo" value="2j"><span>2 jugadores</span></label></div></fieldset>
+  <div id="solo-ia">
+    <fieldset><legend>Tu bando</legend><div class="segmentos">
+      <label><input type="radio" name="bando" value="C" checked><span><svg aria-hidden="true"><use href="#cabra"/></svg>Cabras</span></label>
+      <label><input type="radio" name="bando" value="T"><span><svg aria-hidden="true"><use href="#tigre"/></svg>Tigres</span></label></div></fieldset>
+    <fieldset><legend>Dificultad</legend><div class="segmentos">
+      <label><input type="radio" name="nivel" value="facil"><span>Fácil</span></label>
+      <label><input type="radio" name="nivel" value="media" checked><span>Media</span></label>
+      <label><input type="radio" name="nivel" value="dificil"><span>Difícil</span></label></div></fieldset>
+  </div>
+  <div class="pie"><button class="boton principal" value="ok">Empezar</button><button class="boton" value="no" formnovalidate>Cancelar</button></div>
+</form></dialog>
+
+<dialog id="reglas" aria-labelledby="h-reglas"><form method="dialog">
+  <h2 id="h-reglas" tabindex="-1" autofocus style="outline:0">Cómo se juega</h2>
+  <h3>Cabras</h3>
+  <ul><li>Empiezan ellas y colocan una por turno en un punto vacío.</li><li>Solo cuando están las 20 colocadas pueden moverse, siguiendo una línea, a un punto vacío contiguo.</li><li>Ganan si ningún tigre puede moverse ni comer.</li></ul>
+  <h3>Tigres</h3>
+  <ul><li>Se mueven desde el principio a un punto contiguo.</li><li>Comen saltando en línea recta sobre una cabra al punto vacío que hay detrás. Un solo salto por turno.</li><li>Ganan al comer 5 cabras.</li></ul>
+  <h3>Repetición</h3>
+  <p>Con las 20 colocadas, una cabra no puede dejar el tablero igual que al final de otro turno anterior de las cabras. Esos destinos salen marcados con ×. Si a las cabras no les queda otra jugada, pierden.</p>
+  <div class="pie"><button class="boton principal">Entendido</button></div>
+</form></dialog>
+
+<dialog id="confirmar" aria-labelledby="h-confirmar"><form method="dialog">
+  <h2 id="h-confirmar">¿Reiniciar la partida?</h2><p style="margin-top:8px">Se perderá la partida en curso. El marcador no cambia.</p>
+  <div class="pie"><button class="boton principal" value="ok">Reiniciar</button><button class="boton" value="no">Seguir jugando</button></div>
+</form></dialog>
+
+<dialog id="victoria" aria-labelledby="h-victoria"><form method="dialog">
+  <svg aria-hidden="true"><use href="#tigre"/></svg><h2 id="h-victoria"></h2><p></p>
+  <div class="pie"><button class="boton principal" value="ok">Jugar otra vez</button><button class="boton" value="no">Ver el tablero</button></div>
+</form></dialog>
+<div class="aviso" role="alert"></div>
+
+<!-- LÓGICA: reglas e IA, sin ninguna referencia a la página. La usan la interfaz, el Web Worker y las pruebas. -->
+<script id="logica">
+const BaghChal = (() => {
+  'use strict';
+  // Puntos 0-24 (fila*5+columna). Tigres y cabras se guardan como máscaras de 25 bits.
+  const TOTAL_CABRAS = 20, PARA_GANAR = 5, DOS25 = 2 ** 25;
+  const bit = p => 1 << p;
+  const contar = x => { x -= (x >>> 1) & 0x55555555; x = (x & 0x33333333) + ((x >>> 2) & 0x33333333); return Math.imul((x + (x >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24; };
+
+  // Todas las jugadas posibles se crean una vez: {n, de, a, come}. de = -1 al colocar, come = -1 si no captura.
+  const JUGADAS = [], PASOS = [], SALTOS = [], COLOCAR = [], VECINOS = [];
+  const nueva = (de, a, come) => { const j = Object.freeze({ n: JUGADAS.length, de, a, come }); JUGADAS.push(j); return j; };
+  for (let p = 0; p < 25; p++) {
+    const f = Math.floor(p / 5), c = p % 5;
+    PASOS[p] = []; SALTOS[p] = []; VECINOS[p] = 0; COLOCAR[p] = nueva(-1, p, -1);
+    for (let df = -1; df <= 1; df++) for (let dc = -1; dc <= 1; dc++) {
+      if (!df && !dc || df && dc && (f + c) % 2) continue;              // diagonales solo si fila+columna es par
+      const dentro = k => f + df * k >= 0 && f + df * k < 5 && c + dc * k >= 0 && c + dc * k < 5;
+      const en = k => (f + df * k) * 5 + c + dc * k;
+      if (dentro(1)) { PASOS[p].push(nueva(p, en(1), -1)); VECINOS[p] |= bit(en(1)); }
+      if (dentro(2)) SALTOS[p].push(nueva(p, en(2), en(1)));
+    }
+  }
+
+  // Jugadas sin mirar la repetición. Las capturas van primero (ayuda a la poda).
+  function generar(T, C, turno, colocadas) {
+    const r = [], ocupado = T | C;
+    if (turno === 'T') {
+      for (let p = 0; p < 25; p++) if (T & bit(p)) for (const j of SALTOS[p]) if (C & bit(j.come) && !(ocupado & bit(j.a))) r.push(j);
+      for (let p = 0; p < 25; p++) if (T & bit(p)) for (const j of PASOS[p]) if (!(ocupado & bit(j.a))) r.push(j);
+    } else if (colocadas < TOTAL_CABRAS) {
+      for (let p = 0; p < 25; p++) if (!(ocupado & bit(p))) r.push(COLOCAR[p]);
+    } else {
+      for (let p = 0; p < 25; p++) if (C & bit(p)) for (const j of PASOS[p]) if (!(ocupado & bit(j.a))) r.push(j);
+    }
+    return r;
+  }
+  const tigresTras = (T, j) => T & ~bit(j.de) | bit(j.a);
+  const cabrasTras = (C, j) => (j.de < 0 ? C : C & ~bit(j.de)) | bit(j.a);
+  const clave = (T, C) => T * DOS25 + C;
+
+  // Estado: { tigres, cabras, turno:'C'|'T', colocadas, comidas, historial }
+  // historial = posiciones que han dejado las cabras con las 20 ya colocadas.
+  const inicial = () => ({ tigres: bit(0) | bit(4) | bit(20) | bit(24), cabras: 0, turno: 'C', colocadas: 0, comidas: 0, historial: [] });
+  const repite = (e, j) => e.turno === 'C' && e.colocadas === TOTAL_CABRAS && e.historial.includes(clave(e.tigres, cabrasTras(e.cabras, j)));
+  const posibles = e => e.comidas >= PARA_GANAR ? [] : generar(e.tigres, e.cabras, e.turno, e.colocadas);
+  const legales = e => posibles(e).filter(j => !repite(e, j));
+  const vetadas = e => posibles(e).filter(j => repite(e, j));
+
+  function aplicar(e, { de, a }) {
+    const j = legales(e).find(x => x.de === de && x.a === a);
+    if (!j) throw new Error(`Jugada ilegal: ${de} → ${a}`);
+    if (e.turno === 'T') {
+      const come = j.come >= 0;
+      return { ...e, tigres: tigresTras(e.tigres, j), cabras: come ? e.cabras & ~bit(j.come) : e.cabras, comidas: e.comidas + come, turno: 'C' };
+    }
+    const cabras = cabrasTras(e.cabras, j), colocadas = e.colocadas + (j.de < 0);
+    return { ...e, cabras, colocadas, turno: 'T', historial: colocadas === TOTAL_CABRAS ? [...e.historial, clave(e.tigres, cabras)] : e.historial };
+  }
+
+  function resultado(e) {
+    if (e.comidas >= PARA_GANAR) return { gana: 'T', motivo: 'comidas' };
+    if (legales(e).length) return null;
+    if (e.turno === 'T') return { gana: 'C', motivo: 'bloqueo' };
+    return { gana: 'T', motivo: vetadas(e).length ? 'repeticion' : 'sin-jugadas' };
+  }
+
+  /* ---------- IA: minimax (forma negamax) con poda alfa-beta ---------- */
+  const GANAR = 100000, CASI = 90000, TAM = 1 << 18;
+  const NIVELES = { facil: { prof: 1, margen: 30, despiste: .3 }, media: { prof: 3, margen: 6, despiste: 0 }, dificil: { prof: 40, margen: 0, despiste: 0 } };
+  let tabla = null;
+
+  // Valor de la posición para los tigres
+  function evaluar(T, C, turno, colocadas) {
+    const ocupado = T | C;
+    let moviles = 0, atrapados = 0, presas = 0, zona = 0;
+    for (let p = 0; p < 25; p++) if (T & bit(p)) {
+      const libres = VECINOS[p] & ~ocupado; let salidas = contar(libres);
+      zona |= libres;
+      for (const j of SALTOS[p]) if (C & bit(j.come) && !(ocupado & bit(j.a))) { presas |= bit(j.come); salidas++; }
+      moviles += salidas; if (!salidas) atrapados++;
+    }
+    for (let frente = zona; frente;) {                                 // huecos a los que los tigres pueden llegar
+      let sig = 0;
+      for (let p = 0; p < 25; p++) if (frente & bit(p)) sig |= VECINOS[p];
+      frente = sig & ~ocupado & ~zona; zona |= frente;
+    }
+    const cerrados = 25 - contar(ocupado) - contar(zona), n = contar(presas);
+    const amenaza = turno === 'T' ? (n ? 150 : 0) : n > 1 ? 80 : n * 12;
+    return (colocadas - contar(C)) * 200 + moviles * 4 - atrapados * 60 - cerrados * 25 + amenaza;
+  }
+
+  function mejorJugada(e, nivel = 'media', { azar = Math.random, tiempo = 1200, prof } = {}) {
+    const cfg = NIVELES[nivel], raiz = legales(e);
+    if (!raiz.length) return null;
+    if (raiz.length === 1 || azar() < cfg.despiste) return raiz[Math.floor(azar() * raiz.length)];
+    for (let i = raiz.length - 1; i > 0; i--) { const k = Math.floor(azar() * (i + 1)); [raiz[i], raiz[k]] = [raiz[k], raiz[i]]; }
+    tabla ||= { clave: new Float64Array(TAM), extra: new Uint8Array(TAM), prof: new Int8Array(TAM), tipo: new Uint8Array(TAM), valor: new Int32Array(TAM), jugada: new Uint8Array(TAM) };
+    tabla.clave.fill(-1);
+    const vistas = new Set(e.historial), utiles = new Int32Array(JUGADAS.length), CORTE = {};
+    const limite = nivel === 'dificil' && !prof ? Date.now() + tiempo : Infinity;
+    let nodos = 0;
+
+    // Hace la jugada, valora la posición resultante para quien ha jugado y la deshace
+    function probar(T, C, turno, col, j, d, alfa, beta, capa) {
+      if (turno === 'T') return -buscar(tigresTras(T, j), j.come < 0 ? C : C & ~bit(j.come), 'C', col, d - 1, -beta, -alfa, capa + 1);
+      const C2 = cabrasTras(C, j), col2 = col + (j.de < 0);
+      if (col2 < TOTAL_CABRAS) return -buscar(T, C2, 'T', col2, d - 1, -beta, -alfa, capa + 1);
+      const k = clave(T, C2);
+      if (vistas.has(k)) return null;                                  // prohibida por repetición
+      vistas.add(k);
+      const v = -buscar(T, C2, 'T', col2, d - 1, -beta, -alfa, capa + 1);
+      vistas.delete(k);
+      return v;
+    }
+
+    function buscar(T, C, turno, col, d, alfa, beta, capa) {
+      if (!(++nodos & 1023) && Date.now() > limite) throw CORTE;
+      if (col - contar(C) >= PARA_GANAR) return turno === 'T' ? GANAR - capa : capa - GANAR;
+      const js = generar(T, C, turno, col);
+      if (!js.length) return capa - GANAR;
+      if (d <= 0) { const v = evaluar(T, C, turno, col); return turno === 'T' ? v : -v; }
+
+      const k = clave(T, C), extra = col * 2 + (turno === 'T'), i = (Math.imul(T, 0x9E3779B1) ^ Math.imul(C, 0x85EBCA6B) ^ Math.imul(extra, 0xC2B2AE35)) >>> 14;
+      let pista = -1;
+      if (tabla.clave[i] === k && tabla.extra[i] === extra) {
+        pista = tabla.jugada[i];
+        // En la fase 2 el valor depende del historial, así que allí la tabla solo sirve para ordenar
+        if (col < TOTAL_CABRAS && tabla.prof[i] >= d) {
+          let v = tabla.valor[i]; if (v > CASI) v -= capa; else if (v < -CASI) v += capa;
+          const t = tabla.tipo[i];
+          if (t === 0 || t === 1 && v >= beta || t === 2 && v <= alfa) return v;
+        }
+      }
+      const peso = j => j.n === pista ? 2e9 : j.come >= 0 ? 1e9 : utiles[j.n];
+      js.sort((x, y) => peso(y) - peso(x));
+      let mejor = -Infinity, elegida = null; const alfa0 = alfa;
+      for (const j of js) {
+        const v = probar(T, C, turno, col, j, d, alfa, beta, capa);
+        if (v === null) continue;
+        if (v > mejor) { mejor = v; elegida = j; }
+        if (v > alfa) alfa = v;
+        if (alfa >= beta) { utiles[j.n] += d * d; break; }
+      }
+      if (!elegida) return capa - GANAR;                               // todas repetían: pierden las cabras
+      tabla.clave[i] = k; tabla.extra[i] = extra; tabla.prof[i] = d; tabla.jugada[i] = elegida.n;
+      tabla.tipo[i] = mejor >= beta ? 1 : mejor <= alfa0 ? 2 : 0;
+      tabla.valor[i] = mejor > CASI ? mejor + capa : mejor < -CASI ? mejor - capa : mejor;
+      return mejor;
+    }
+
+    let candidatas = [raiz[0]];
+    for (let d = prof || (nivel === 'dificil' ? 1 : cfg.prof); d <= (prof || cfg.prof); d++) {
+      let mejor = -Infinity, notas = [];
+      try {
+        for (const j of raiz) {
+          const v = probar(e.tigres, e.cabras, e.turno, e.colocadas, j, d, mejor - cfg.margen - 1, Infinity, 0);
+          notas.push([v, j]);
+          if (v > mejor) { mejor = v; if (!cfg.margen) candidatas = [j]; }
+        }
+      } catch (x) { if (x !== CORTE) throw x; break; }
+      if (cfg.margen) candidatas = notas.filter(([v]) => v >= (mejor > CASI ? mejor : mejor - cfg.margen)).map(([, j]) => j);
+      raiz.splice(raiz.indexOf(candidatas[0]), 1); raiz.unshift(candidatas[0]); // la mejor primero en la siguiente vuelta
+      if (Math.abs(mejor) > CASI) break;
+    }
+    return candidatas[Math.floor(azar() * candidatas.length)];
+  }
+
+  return { TOTAL_CABRAS, PARA_GANAR, bit, contar, VECINOS, inicial, legales, vetadas, aplicar, resultado, mejorJugada };
+})();
+</script>
+
+<!-- INTERFAZ -->
+<script>
+{
+'use strict';
+const B = BaghChal, $ = s => document.querySelector(s), CLAVE = 'baghchal.v1', NOMBRE = { T: 'tigres', C: 'cabras' };
+const NIVEL = { facil: 'fácil', media: 'media', dificil: 'difícil' };
+
+/* ---------- Datos y guardado ---------- */
+let config = { modo: 'ia', bando: 'C', nivel: 'media' };
+let marcador = { ia: [0, 0], '2j': [0, 0] };        // ia: [tú, máquina] · 2j: [cabras, tigres]
+let estados = [B.inicial()], jugadas = [];           // jugadas: [de, a]; estados[i] = posición tras i jugadas
+let sel = -1, mostrada = false;
+const actual = () => estados[estados.length - 1];
+const turnoIA = () => config.modo === 'ia' && actual().turno !== config.bando;
+
+function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify({ config, marcador, jugadas })); } catch { /* sin almacenamiento */ } }
+function cargar() {
+  let d; try { d = JSON.parse(localStorage.getItem(CLAVE)); } catch { /* dato dañado o sin acceso */ }
+  if (!d) return false;
+  const par = x => Array.isArray(x) && x.length === 2 && x.every(n => Number.isInteger(n) && n >= 0);
+  if (par(d.marcador?.ia) && par(d.marcador?.['2j'])) marcador = d.marcador;
+  const c = d.config;
+  if (!c || !['ia', '2j'].includes(c.modo) || !['C', 'T'].includes(c.bando) || !(c.nivel in NIVEL)) return false;
+  config = c;
+  try {                                              // se rehace jugada a jugada: así nunca se carga una posición imposible
+    const es = [B.inicial()]; for (const [de, a] of d.jugadas) es.push(B.aplicar(es[es.length - 1], { de, a }));
+    estados = es; jugadas = d.jugadas;
+  } catch { return false; }
+  return true;
+}
+function puntuar(n) {
+  const { gana } = B.resultado(actual());
+  marcador[config.modo][config.modo === 'ia' ? +(gana !== config.bando) : +(gana === 'T')] += n;
+}
+
+/* ---------- Máquina: Web Worker creado a partir del script de lógica ---------- */
+let obrero = null, sinObrero = false, pedido = 0;
+function cancelarIA() { pedido++; if (obrero?.ocupado) { obrero.terminate(); obrero = null; } }
+function pedirIA() {
+  const id = ++pedido, inicio = performance.now(), datos = { estado: actual(), nivel: config.nivel };
+  const responder = j => {
+    if (obrero) obrero.ocupado = false;
+    setTimeout(() => { if (id === pedido) jugar(j); }, Math.max(0, 650 - (performance.now() - inicio)));
+  };
+  // Plan B si el navegador no permite workers: pensar poco tiempo, para no congelar la página
+  const local = () => setTimeout(() => { if (id === pedido) responder(B.mejorJugada(datos.estado, datos.nivel, { tiempo: 150 })); }, 400);
+  if (sinObrero) return local();
+  try {
+    if (!obrero) {
+      const url = URL.createObjectURL(new Blob([$('#logica').textContent, ';onmessage=m=>postMessage(BaghChal.mejorJugada(m.data.estado,m.data.nivel))'], { type: 'text/javascript' }));
+      obrero = new Worker(url);
+    }
+    obrero.ocupado = true;
+    obrero.onmessage = m => { if (id === pedido) responder(m.data); };
+    obrero.onerror = () => { sinObrero = true; obrero = null; if (id === pedido) local(); };
+    obrero.postMessage(datos);
+  } catch { sinObrero = true; obrero = null; local(); }
+}
+
+/* ---------- Tablero ---------- */
+const xy = p => [10 + p % 5 * 20, 10 + Math.floor(p / 5) * 20];
+{
+  let s = '';
+  for (let p = 0; p < 25; p++) {
+    const [x, y] = xy(p); s += `<circle cx="${x}" cy="${y}" r="1.3"/>`;
+    for (let q = p + 1; q < 25; q++) if (B.VECINOS[p] & B.bit(q)) { const [u, v] = xy(q); s += `<path d="M${x} ${y}L${u} ${v}"/>`; }
+  }
+  $('.lineas').innerHTML = s;
+}
+const puntos = Array.from({ length: 25 }, (_, p) => {
+  const b = document.createElement('button'); b.type = 'button'; b.tabIndex = p === 12 ? 0 : -1;
+  b.onclick = () => tocar(p); $('.puntos').append(b); return b;
+});
+$('.puntos').onkeydown = ev => {
+  const p = puntos.indexOf(document.activeElement), f = Math.floor(p / 5), c = p % 5;
+  const q = { ArrowUp: f && p - 5, ArrowDown: f < 4 && p + 5, ArrowLeft: c && p - 1, ArrowRight: c < 4 && p + 1 }[ev.key];
+  if (ev.key === 'Escape') { sel = -1; pintar(); }
+  if (q === undefined || p < 0) return;
+  ev.preventDefault();
+  if (q !== false && !(q === 0 && !f && !c) && (q || ev.key === 'ArrowUp' && f === 1 || ev.key === 'ArrowLeft' && c === 1)) { puntos[p].tabIndex = -1; puntos[q].tabIndex = 0; puntos[q].focus(); }
+};
+
+let fichas = [];                                     // {el, tipo, p}
+function colocarFichas(e) {
+  // Se conservan las fichas que siguen en su sitio; una que falta en un punto y sobra en otro es la misma, que se desliza
+  const sobran = [], faltan = [];
+  const hay = (tipo, p) => (tipo === 'T' ? e.tigres : e.cabras) & B.bit(p);
+  fichas = fichas.filter(f => hay(f.tipo, f.p) || (sobran.push(f), false));
+  for (const tipo of 'TC') for (let p = 0; p < 25; p++) if (hay(tipo, p) && !fichas.some(f => f.tipo === tipo && f.p === p)) faltan.push([tipo, p]);
+  for (const [tipo, p] of faltan) {
+    const i = sobran.findIndex(f => f.tipo === tipo); let f;
+    if (i >= 0) f = sobran.splice(i, 1)[0];
+    else {
+      const el = document.createElement('div'), id = tipo === 'T' ? 'tigre' : 'cabra';
+      el.className = `ficha nueva ${id}`; el.innerHTML = `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
+      $('.fichas').append(el); f = { el, tipo };
+      setTimeout(() => el.classList.remove('nueva'), 400);
+    }
+    f.p = p; f.el.style.setProperty('--c', p % 5); f.el.style.setProperty('--f', Math.floor(p / 5)); fichas.push(f);
+  }
+  for (const f of sobran) { f.el.classList.add('fuera'); setTimeout(() => f.el.remove(), 450); }
+}
+
+function pintar() {
+  const e = actual(), fin = B.resultado(e), ia = !fin && turnoIA(), js = fin || ia ? [] : B.legales(e), ult = jugadas[jugadas.length - 1];
+  colocarFichas(e);
+  const clases = Array.from({ length: 25 }, () => ['punto']);
+  if (ult) for (const p of ult) if (p >= 0) clases[p].push('ultimo');
+  for (const j of js) {
+    clases[j.de < 0 ? j.a : j.de].push('pulsable'); if (j.de < 0) clases[j.a].push('libre');
+    if (sel >= 0 && j.de === sel) { clases[j.a].push(j.come < 0 ? 'destino' : 'salto', 'pulsable'); if (j.come >= 0) clases[j.come].push('presa'); }
+  }
+  if (sel >= 0) { clases[sel].push('elegida'); for (const j of B.vetadas(e)) if (j.de === sel) clases[j.a].push('vetado'); }
+  puntos.forEach((b, p) => {
+    const k = clases[p], que = e.tigres & B.bit(p) ? 'tigre' : e.cabras & B.bit(p) ? 'cabra' : 'vacío';
+    b.className = k.join(' ');
+    b.ariaLabel = `Fila ${Math.floor(p / 5) + 1}, columna ${p % 5 + 1}: ${que}` + (k.includes('elegida') ? ', seleccionada' : k.includes('salto') ? ', comer aquí' : k.includes('destino') ? ', mover aquí' : k.includes('vetado') ? ', prohibido por repetición' : '');
+  });
+  for (const f of fichas) f.el.classList.toggle('elegida', f.p === sel);
+
+  const bando = fin ? fin.gana : e.turno, t = $('#turno');
+  t.classList.toggle('pensando', ia);
+  t.querySelector('use').setAttribute('href', bando === 'T' ? '#tigre' : '#cabra');
+  const yo = config.modo === 'ia';
+  const titulo = fin ? `Ganan ${bando === 'T' ? 'los tigres' : 'las cabras'}` : yo ? (ia ? 'Turno de la máquina' : 'Tu turno') : `Turno de ${bando === 'T' ? 'los tigres' : 'las cabras'}`;
+  const detalle = fin ? 'Partida terminada' : ia ? 'Pensando…' : bando === 'T' ? (sel < 0 ? 'Elige un tigre' : 'Elige adónde va') : e.colocadas < B.TOTAL_CABRAS ? 'Coloca una cabra' : sel < 0 ? 'Elige una cabra' : 'Elige adónde va';
+  if (t.querySelector('strong').textContent !== titulo) t.querySelector('strong').textContent = titulo;
+  if (t.querySelector('span').textContent !== detalle) t.querySelector('span').textContent = detalle;
+
+  const quedan = B.TOTAL_CABRAS - e.colocadas;
+  $('#n-colocar').textContent = quedan; $('#barra').style.width = quedan * 5 + '%';
+  $('#n-comidas').textContent = e.comidas; [...$('#presas').children].forEach((i, n) => i.classList.toggle('si', n < e.comidas));
+  $('#b-deshacer').disabled = !puedeDeshacer(); $('#b-reiniciar').disabled = !jugadas.length;
+  $('#t-marcador').textContent = yo ? `Contra la máquina, dificultad ${NIVEL[config.nivel]}` : '2 jugadores';
+  $('#nombre-a').textContent = yo ? 'Tú' : 'Cabras'; $('#nombre-b').textContent = yo ? 'Máquina' : 'Tigres';
+  [$('#tanto-a').textContent, $('#tanto-b').textContent] = marcador[config.modo];
+  $('#b-cero').disabled = false; $('#b-cero').hidden = !marcador[config.modo].some(Boolean);
+}
+
+/* ---------- Partida ---------- */
+let relojAviso;
+function avisar(texto) { const a = $('.aviso'); a.textContent = texto; a.classList.add('ver'); clearTimeout(relojAviso); relojAviso = setTimeout(() => a.classList.remove('ver'), 2600); }
+function negar(p) { const f = fichas.find(x => x.p === p); if (f) { f.el.classList.add('no'); setTimeout(() => f.el.classList.remove('no'), 320); } }
+
+function tocar(p) {
+  const e = actual();
+  if (B.resultado(e) || turnoIA()) return;
+  const js = B.legales(e), colocando = e.turno === 'C' && e.colocadas < B.TOTAL_CABRAS;
+  const directa = js.find(j => j.a === p && j.de === (colocando ? -1 : sel));
+  if (directa) return jugar(directa);
+  if (sel >= 0 && B.vetadas(e).some(j => j.de === sel && j.a === p)) return avisar('No se puede: repetiría una posición anterior');
+  const propia = (e.turno === 'T' ? e.tigres : e.cabras) & B.bit(p);
+  if (colocando) { if (propia) { negar(p); avisar('Las cabras no se mueven hasta colocar las 20'); } return; }
+  if (propia && p !== sel) {
+    if (js.some(j => j.de === p) || B.vetadas(e).some(j => j.de === p)) sel = p;
+    else { sel = -1; negar(p); avisar(e.turno === 'T' ? 'Ese tigre está bloqueado' : 'Esa cabra no puede moverse'); }
+  } else sel = -1;
+  pintar();
+}
+
+function jugar(j) {
+  estados.push(B.aplicar(actual(), j)); jugadas.push([j.de, j.a]); sel = -1;
+  if (B.resultado(actual())) puntuar(1);
+  guardar(); seguir();
+}
+let relojFin;
+function seguir() {
+  pintar(); clearTimeout(relojFin);
+  const fin = B.resultado(actual());
+  if (fin) relojFin = setTimeout(() => celebrar(fin), 900);
+  else if (turnoIA()) pedirIA();
+}
+function celebrar({ gana, motivo }) {
+  const d = $('#victoria'), T = gana === 'T';
+  d.querySelector('use').setAttribute('href', T ? '#tigre' : '#cabra');
+  d.querySelector('h2').textContent = config.modo === 'ia' ? (gana === config.bando ? '¡Has ganado!' : 'Gana la máquina') : T ? '¡Ganan los tigres!' : '¡Ganan las cabras!';
+  d.querySelector('p').textContent = { comidas: 'Los tigres se han comido 5 cabras.', bloqueo: 'Las cabras han dejado a los cuatro tigres sin salida.', repeticion: 'A las cabras solo les quedaban jugadas que repetían una posición anterior.', 'sin-jugadas': 'Las cabras se han quedado sin ningún movimiento.' }[motivo];
+  abrir(d, ok => { if (ok) empezar(); });
+}
+
+// Contra la máquina se vuelve hasta tu última jugada; entre dos, se quita una sola
+function objetivo() {
+  if (config.modo === '2j') return jugadas.length - 1;
+  let n = jugadas.length - 1; while (n >= 0 && estados[n].turno !== config.bando) n--;
+  return n;
+}
+const puedeDeshacer = () => objetivo() >= 0;
+function deshacer() {
+  const n = objetivo(); if (n < 0) return;
+  cancelarIA(); if (B.resultado(actual())) puntuar(-1);
+  estados.length = n + 1; jugadas.length = n; sel = -1; guardar(); seguir();
+}
+function empezar() { cancelarIA(); estados = [B.inicial()]; jugadas = []; sel = -1; guardar(); seguir(); }
+
+/* ---------- Diálogos y botones ---------- */
+function abrir(d, alCerrar) { if (d.open) return; d.returnValue = ''; d.onclose = () => alCerrar?.(d.returnValue === 'ok'); d.showModal(); }
+const form = $('#nueva form'), verIA = () => { $('#solo-ia').hidden = form.modo.value !== 'ia'; };
+form.onchange = verIA;
+function pedirNueva() {
+  for (const k of ['modo', 'bando', 'nivel']) form[k].value = config[k];
+  verIA();
+  abrir($('#nueva'), ok => { if (ok) { config = { modo: form.modo.value, bando: form.bando.value, nivel: form.nivel.value }; empezar(); } });
+}
+$('#b-nueva').onclick = pedirNueva;
+$('#b-reglas').onclick = () => abrir($('#reglas'));
+$('#b-deshacer').onclick = deshacer;
+$('#b-reiniciar').onclick = () => B.resultado(actual()) ? empezar() : abrir($('#confirmar'), ok => { if (ok) empezar(); });
+$('#b-cero').onclick = () => { marcador[config.modo] = [0, 0]; guardar(); pintar(); };
+
+const habia = cargar();
+if (habia && B.resultado(actual())) pintar(); else seguir();
+if (!habia) pedirNueva();
+}
+</script>
+</body>
+</html>

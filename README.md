@@ -23,3 +23,6 @@ En un ordenador: `npm start` y abre http://localhost:8000.
 - `js/catalog.js`: vestuario, motos, precios y niveles · `js/main.js`: carrera y menús
 
 `npm test` simula todos los circuitos sin gráficos y comprueba que se pueden completar.
+
+## Bagh-Chal
+Otro juego, independiente del anterior: cabras contra tigres, en un solo archivo (`bagh-chal/index.html`) que se abre directamente en el navegador. La lógica está en `<script id="logica">`, separada de la interfaz; sus pruebas se ejecutan con `node --test test/bagh-chal.test.mjs`.
